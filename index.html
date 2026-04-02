@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pretext Gaze Repulsion Art (Cyberpunk)</title>
+  <style>
+    body { margin: 0; overflow: hidden; background-color: #000; color: #fff; font-family: monospace; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <script type="module">
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // 1. 텍스트 파티클(밀려날 글자들) 설정 - WHITE
+    const texts = [];
+    const textDensity = 40; 
+    const cols = Math.floor(canvas.width / textDensity);
+    const rows = Math.floor(canvas.height / textDensity);
+    
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        texts.push({
+          originX: i * textDensity + 20,
+          originY: j * textDensity + 20,
+          x: i * textDensity + 20,
+          y: j * textDensity + 20,
+          char: Math.random() > 0.5 ? "Trend" : "Dalkak"
+        });
+      }
+    }
+
+    // 마우스 좌표로 시선을 시뮬레이션
+    let gazeX = canvas.width * 0.7; // 초기 시선 위치 (오른쪽)
+    let gazeY = canvas.height * 0.5;
+    canvas.addEventListener('mousemove', (e) => {
+      gazeX = e.clientX;
+      gazeY = e.clientY;
+    });
+
+    // 아스키 눈 노이즈에 사용할 문자
+    const noiseChars = ["@", "#", "8", "&", "*", "%"];
+
+    function renderLoop() {
+      // 배경: 깊은 블랙
+      ctx.fillStyle = "rgba(0, 0, 0, 0.3)"; // 잔상 효과
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 2. 바운딩 박스 (Neon Green HUD) 그리기 - 왼쪽 고정
+      const boxX = canvas.width * 0.1;
+      const boxY = canvas.height * 0.2;
+      const boxW = 250;
+      const boxH = 300;
+      
+      // 박스 테두리
+      ctx.strokeStyle = "rgba(0, 255, 0, 0.6)"; 
+      ctx.lineWidth = 1; 
+      ctx.strokeRect(boxX, boxY, boxW, boxH);
+      
+      // 박스 모서리 포인트
+      ctx.fillStyle = "#00ff00";
+      ctx.fillRect(boxX - 2, boxY - 2, 5, 5);
+      ctx.fillRect(boxX + boxW - 2, boxY - 2, 5, 5);
+      ctx.fillRect(boxX - 2, boxY + boxH - 2, 5, 5);
+      ctx.fillRect(boxX + boxW - 2, boxY + boxH - 2, 5, 5);
+
+      // 박스 라벨
+      ctx.fillStyle = "#00ff00";
+      ctx.font = "12px monospace";
+      ctx.fillText("SUBJECT: 001_A_FACE", boxX + 10, boxY + 20);
+
+      // 3. 아스키 노이즈 눈 생성 (네온그린) - 박스 내부 고정
+      ctx.fillStyle = "#00ff00"; 
+      ctx.font = "14px monospace";
+      
+      // 눈 모양 포인트 시뮬레이션
+      const eyeL_X = boxX + boxW * 0.3;
+      const eyeL_Y = boxY + boxH * 0.5;
+      const eyeR_X = boxX + boxW * 0.7;
+      const eyeR_Y = boxY + boxH * 0.5;
+
+      // 지글거리는 아스키 노이즈 눈 렌더링
+      for (let i = 0; i < 20; i++) {
+        // 왼쪽 눈 노이즈
+        const lChar = noiseChars[Math.floor(Math.random() * noiseChars.length)];
+        ctx.fillText(lChar, eyeL_X + (Math.random() * 40 - 20), eyeL_Y + (Math.random() * 40 - 20));
+        
+        // 오른쪽 눈 노이즈
+        const rChar = noiseChars[Math.floor(Math.random() * noiseChars.length)];
+        ctx.fillText(rChar, eyeR_X + (Math.random() * 40 - 20), eyeR_Y + (Math.random() * 40 - 20));
+      }
+
+      // 4. 밀려나는 텍스트 레이아웃 (화이트)
+      ctx.fillStyle = "#fff"; 
+      ctx.font = "12px monospace";
+      
+      const repelRadius = 150; // 도망가는 거리
+
+      texts.forEach(t => {
+        // 시선과 텍스트 사이의 거리 계산
+        const dx = t.x - gazeX;
+        const dy = t.y - gazeY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        // 시선 근처에 있으면 밀어내기 (Repulsion force)
+        if (dist < repelRadius) {
+          const force = (repelRadius - dist) / repelRadius;
+          const angle = Math.atan2(dy, dx);
+          
+          t.x += Math.cos(angle) * force * 15;
+          t.y += Math.sin(angle) * force * 15;
+        } else {
+          // 원래 자리로 돌아오기 (Spring force)
+          t.x += (t.originX - t.x) * 0.1;
+          t.y += (t.originY - t.y) * 0.1;
+        }
+
+        ctx.fillText(t.char, t.x, t.y);
+      });
+
+      // 5. 시선 위치 (네온그린 타겟 마크)
+      ctx.fillStyle = "#00ff00";
+      ctx.beginPath();
+      ctx.arc(gazeX, gazeY, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    renderLoop();
+  </script>
+</body>
+</html>
